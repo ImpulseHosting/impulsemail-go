@@ -1,6 +1,18 @@
 # `github.com/impulsehosting/impulsemail-go` (Go 1.21+)
 
-Zero-dependency Go 1.21+ SDK for the ImpulseMail HTTP API and signed webhooks (stdlib only).
+Official **zero-dependency** Go 1.21+ SDK for the [ImpulseMail](https://impulsemail.io) transactional email REST API (11 sending, scheduling, template, and domain endpoints) and HMAC-SHA256 signed webhooks — built strictly on Go's standard library (`net/http`, `crypto/hmac`, `context`) with closure-backed API key redaction.
+
+- **Website & Pricing:** [impulsemail.io](https://impulsemail.io) · [Compare vs. Postmark / SendGrid / Mailgun](https://impulsemail.io/compare)
+- **Integration Guide:** [Go (Golang) Transactional Email Guide](https://impulsemail.io/integrations/go)
+- **IaC & AI Tooling:** [HashiCorp Terraform Provider](https://impulsemail.io/features/ai-agents-mcp) · [30-Tool MCP Server](https://www.npmjs.com/package/@impulsemail/mcp)
+- **Free Deliverability Tools:** [DNS Grader](https://impulsemail.io/tools/dns-check) · [BIMI SVG Converter](https://impulsemail.io/tools/bimi-converter) · [DMARC XML Viewer](https://impulsemail.io/tools/dmarc-viewer)
+- **Full Documentation:** [docs.impulsemail.io/developers/sdks](https://docs.impulsemail.io/developers/sdks)
+
+## Install
+
+```bash
+go get github.com/impulsehosting/impulsemail-go@latest
+```
 
 ## Quickstart
 
@@ -17,22 +29,22 @@ import (
 )
 
 func main() {
-	client, err := impulsemail.NewClient(
-		os.Getenv("IMPULSEMAIL_API_KEY"),
-		"https://mail.example.com",
-	)
+	// Empty baseURL defaults to https://api.impulsemail.io automatically
+	client, err := impulsemail.NewClient(os.Getenv("IMPULSEMAIL_API_KEY"), "")
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	res, err := client.Emails.Send(context.Background(), impulsemail.SendEmailRequest{
-		From:           "Acme <hello@example.com>",
-		To:             []string{"user@example.org"},
-		Subject:        "Welcome aboard",
-		HTML:           "<h1>Hello!</h1>",
-		Text:           "Hello!",
-		TagMap:         map[string]string{"campaign": "onboarding"},
-		IdempotencyKey: "welcome-user-42",
+		From:            "Acme <hello@example.com>",
+		To:              []string{"user@example.org"}, // or "delivered@sink.test" in CI
+		Subject:         "Welcome aboard",
+		Stream:          "transactional",
+		ListUnsubscribe: false,
+		HTML:            "<h1>Hello!</h1>",
+		Text:            "Hello!",
+		TagMap:          map[string]string{"campaign": "onboarding"},
+		IdempotencyKey:  "welcome-user-42",
 	})
 	if err != nil {
 		log.Fatal(err)

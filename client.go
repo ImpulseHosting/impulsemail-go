@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -16,7 +17,7 @@ import (
 
 const (
 	defaultTimeout = 30 * time.Second
-	sdkUserAgent   = "impulsemail-go/0.1.0"
+	sdkUserAgent   = "impulsemail-go/0.1.1"
 )
 
 // APIError represents a non-2xx response returned by the mail API.
@@ -66,17 +67,38 @@ func WithHeaders(headers map[string]string) Option {
 	}
 }
 
+// WithAllowInsecureHTTP explicitly permits non-HTTPS base URLs on non-loopback hosts.
+func WithAllowInsecureHTTP(allow bool) Option {
+	return func(c *Client) {
+		c.allowInsecureHTTP = allow
+	}
+}
+
 // Client is the top-level client for the ImpulseMail HTTP API and webhooks.
 type Client struct {
-	apiKey         string
-	baseURL        string
-	httpClient     *http.Client
-	defaultHeaders map[string]string
+	// apiKey is stored behind a closure rather than a plain string field so
+	// reflection-based formatting (e.g. fmt.Sprintf("%+v", outerStruct) when
+	// Client is held in an unexported field) can never reveal the key.
+	apiKey            func() string
+	baseURL           string
+	allowInsecureHTTP bool
+	httpClient        *http.Client
+	defaultHeaders    map[string]string
 
 	Emails    *EmailsService
 	Templates *TemplatesService
 	Domains   *DomainsService
 	Webhooks  *WebhooksService
+}
+
+// String redacts apiKey when formatted with %s or %v (for both Client values and *Client pointers).
+func (c Client) String() string {
+	return fmt.Sprintf("impulsemail.Client{baseURL:%q, apiKey:\"[REDACTED]\"}", c.baseURL)
+}
+
+// GoString redacts apiKey when formatted with %#v (for both Client values and *Client pointers).
+func (c Client) GoString() string {
+	return fmt.Sprintf("impulsemail.Client{baseURL:%q, apiKey:\"[REDACTED]\"}", c.baseURL)
 }
 
 // NewClient constructs a Client with explicit apiKey and baseURL (falling back to
@@ -97,16 +119,25 @@ func NewClient(apiKey, baseURL string, opts ...Option) (*Client, error) {
 		return nil, errors.New("api key is required (pass apiKey or set IMPULSEMAIL_API_KEY)")
 	}
 
+	secretKey := key
 	c := &Client{
-		apiKey:         key,
-		baseURL:        normalizeBaseURL(rawURL),
-		httpClient:     &http.Client{Timeout: defaultTimeout},
+		apiKey:  func() string { return secretKey },
+		baseURL: normalizeBaseURL(rawURL),
+		httpClient: &http.Client{
+			Timeout: defaultTimeout,
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				return errors.New("impulsemail client refuses HTTP redirects to prevent credential leakage")
+			},
+		},
 		defaultHeaders: map[string]string{},
 	}
 	for _, opt := range opts {
 		if opt != nil {
 			opt(c)
 		}
+	}
+	if err := validateBaseURL(c.baseURL, c.allowInsecureHTTP); err != nil {
+		return nil, err
 	}
 
 	c.Emails = &EmailsService{client: c}
@@ -127,6 +158,22 @@ func normalizeBaseURL(raw string) string {
 		clean = strings.TrimRight(strings.TrimSuffix(clean, "/v1"), "/")
 	}
 	return clean
+}
+
+func validateBaseURL(clean string, allowInsecureHTTP bool) error {
+	u, err := url.Parse(clean)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return fmt.Errorf("invalid baseURL %q", clean)
+	}
+	scheme := strings.ToLower(u.Scheme)
+	host := strings.ToLower(u.Hostname())
+	isLoopback := host == "localhost" || host == "127.0.0.1" || host == "::1"
+	if scheme != "https" {
+		if !(scheme == "http" && (isLoopback || allowInsecureHTTP)) {
+			return errors.New("baseURL must use https:// (pass WithAllowInsecureHTTP(true) only for local development)")
+		}
+	}
+	return nil
 }
 
 func (c *Client) doRequest(
@@ -152,7 +199,14 @@ func (c *Client) doRequest(
 	}
 
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Authorization", "Bearer "+c.apiKey)
+	apiKey := ""
+	if c.apiKey != nil {
+		apiKey = c.apiKey()
+	}
+	if apiKey == "" {
+		return errors.New("api key is missing on client")
+	}
+	req.Header.Set("Authorization", "Bearer "+apiKey)
 	req.Header.Set("User-Agent", sdkUserAgent)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")

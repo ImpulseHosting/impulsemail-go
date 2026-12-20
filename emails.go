@@ -61,6 +61,7 @@ type SendEmailRequest struct {
 	TemplateVars    map[string]any    `json:"template_vars,omitempty"`
 	TrackOpens      *bool             `json:"track_opens,omitempty"`
 	TrackClicks     *bool             `json:"track_clicks,omitempty"`
+	AutoSubmitted   *bool             `json:"auto_submitted,omitempty"`
 	ListUnsubscribe any               `json:"list_unsubscribe,omitempty"`
 	// Sent via the Idempotency-Key HTTP header on single sends, or inside each item on batch sends.
 	IdempotencyKey string `json:"-"`
@@ -85,6 +86,7 @@ type sendEmailWire struct {
 	TemplateVars    map[string]any    `json:"template_vars,omitempty"`
 	TrackOpens      *bool             `json:"track_opens,omitempty"`
 	TrackClicks     *bool             `json:"track_clicks,omitempty"`
+	AutoSubmitted   *bool             `json:"auto_submitted,omitempty"`
 	ListUnsubscribe any               `json:"list_unsubscribe,omitempty"`
 	IdempotencyKey  string            `json:"idempotency_key,omitempty"`
 }
@@ -117,6 +119,7 @@ func (r SendEmailRequest) toWire(includeIdempotencyInBody bool) sendEmailWire {
 		TemplateVars:    r.TemplateVars,
 		TrackOpens:      r.TrackOpens,
 		TrackClicks:     r.TrackClicks,
+		AutoSubmitted:   r.AutoSubmitted,
 		ListUnsubscribe: r.ListUnsubscribe,
 	}
 	if includeIdempotencyInBody {
@@ -127,26 +130,34 @@ func (r SendEmailRequest) toWire(includeIdempotencyInBody bool) sendEmailWire {
 
 // SendEmailResponse is returned by POST /v1/send.
 type SendEmailResponse struct {
-	MessageUID string   `json:"message_uid"`
-	Accepted   int      `json:"accepted"`
-	Suppressed []string `json:"suppressed"`
-	Deferred   []string `json:"deferred,omitempty"`
-	Status     string   `json:"status,omitempty"`
-	SendAt     string   `json:"send_at,omitempty"`
-	Replayed   bool     `json:"replayed,omitempty"`
+	OK           bool              `json:"ok,omitempty"`
+	ID           string            `json:"id,omitempty"`
+	MessageUID   string            `json:"message_uid"`
+	Accepted     int               `json:"accepted"`
+	Suppressed   []string          `json:"suppressed"`
+	Deferred     []string          `json:"deferred,omitempty"`
+	Status       string            `json:"status,omitempty"`
+	SendAt       string            `json:"send_at,omitempty"`
+	Replayed     bool              `json:"replayed,omitempty"`
+	Simulated    bool              `json:"simulated,omitempty"`
+	SinkOutcomes map[string]string `json:"sink_outcomes,omitempty"`
 }
 
 // BatchItemResult is one entry inside BatchSendResponse.Results.
 type BatchItemResult struct {
-	Index      int      `json:"index"`
-	Status     int      `json:"status"`
-	MessageUID string   `json:"message_uid,omitempty"`
-	Accepted   int      `json:"accepted,omitempty"`
-	Suppressed []string `json:"suppressed,omitempty"`
-	Deferred   []string `json:"deferred,omitempty"`
-	Error      string   `json:"error,omitempty"`
-	Detail     string   `json:"detail,omitempty"`
-	Replayed   bool     `json:"replayed,omitempty"`
+	Index        int               `json:"index"`
+	Status       int               `json:"status"`
+	OK           bool              `json:"ok,omitempty"`
+	ID           string            `json:"id,omitempty"`
+	MessageUID   string            `json:"message_uid,omitempty"`
+	Accepted     int               `json:"accepted,omitempty"`
+	Suppressed   []string          `json:"suppressed,omitempty"`
+	Deferred     []string          `json:"deferred,omitempty"`
+	Error        string            `json:"error,omitempty"`
+	Detail       string            `json:"detail,omitempty"`
+	Replayed     bool              `json:"replayed,omitempty"`
+	Simulated    bool              `json:"simulated,omitempty"`
+	SinkOutcomes map[string]string `json:"sink_outcomes,omitempty"`
 }
 
 // BatchSendResponse is returned by POST /v1/send/batch.

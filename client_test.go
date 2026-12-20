@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -340,8 +341,111 @@ func TestWebhookVerification(t *testing.T) {
 
 	hdrs := http.Header{}
 	hdrs.Set("X-Impulse-Timestamp", strconv.FormatInt(time.Now().Unix(), 10))
-	hdrs.Set("X-Impulse-Signature", SignWebhook(rawBody, time.Now().Unix(), secret))
+	hdrs.Set("X-Impulse-Signature", "  "+SignWebhook(rawBody, time.Now().Unix(), secret)+"  ")
 	if !VerifyWebhookHeaders(rawBody, hdrs, secret, DefaultWebhookToleranceSeconds) {
-		t.Fatal("expected VerifyWebhookHeaders to succeed")
+		t.Fatal("expected VerifyWebhookHeaders with trimmed signature to succeed")
+	}
+}
+
+func TestClientRefusesRedirectsAndSupportsAutoSubmittedAndSinkOutcomes(t *testing.T) {
+	redirSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://attacker.example/steal", http.StatusFound)
+	}))
+	defer redirSrv.Close()
+
+	c, err := NewClient("imk_test_key", redirSrv.URL)
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	if _, err := c.Domains.List(context.Background()); err == nil || !strings.Contains(err.Error(), "redirect") {
+		t.Fatalf("expected redirect refusal error, got: %v", err)
+	}
+
+	var gotBody map[string]any
+	sinkSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&gotBody)
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"ok":            true,
+			"id":            "m_sink_1",
+			"message_uid":   "m_sink_1",
+			"accepted":      1,
+			"suppressed":    []string{},
+			"simulated":     true,
+			"sink_outcomes": map[string]string{"delivered@sink.test": "delivered"},
+		})
+	}))
+	defer sinkSrv.Close()
+
+	sc, err := NewClient("imk_test_key", sinkSrv.URL)
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	autoSub := true
+	res, err := sc.Emails.Send(context.Background(), SendEmailRequest{
+		From:          "hi@example.com",
+		To:            []string{"delivered@sink.test"},
+		Subject:       "Test",
+		Text:          "Hi",
+		AutoSubmitted: &autoSub,
+	})
+	if err != nil {
+		t.Fatalf("Send failed: %v", err)
+	}
+	if gotBody["auto_submitted"] != true {
+		t.Fatalf("expected auto_submitted=true in request body, got %+v", gotBody)
+	}
+	if !res.OK || res.ID != "m_sink_1" || !res.Simulated || res.SinkOutcomes["delivered@sink.test"] != "delivered" {
+		t.Fatalf("unexpected sink response: %+v", res)
+	}
+}
+
+func TestClientValueAndPointerRedactAPIKey(t *testing.T) {
+	secret := "imk_live_supersecret_go_key_999"
+	c, err := NewClient(secret, "https://api.example.test")
+	if err != nil {
+		t.Fatalf("NewClient failed: %v", err)
+	}
+	val := *c
+	for _, formatted := range []string{
+		fmt.Sprintf("%s", c),
+		fmt.Sprintf("%v", c),
+		fmt.Sprintf("%+v", c),
+		fmt.Sprintf("%#v", c),
+		fmt.Sprintf("%s", val),
+		fmt.Sprintf("%v", val),
+		fmt.Sprintf("%+v", val),
+		fmt.Sprintf("%#v", val),
+	} {
+		if strings.Contains(formatted, secret) {
+			t.Fatalf("formatted client leaked apiKey: %s", formatted)
+		}
+		if !strings.Contains(formatted, "[REDACTED]") {
+			t.Fatalf("formatted client missing [REDACTED]: %s", formatted)
+		}
+	}
+
+	// Pass 4: an outer struct holding Client or *Client in an unexported field
+	// formatted with %+v or %#v uses reflection and bypasses String()/GoString().
+	// Because apiKey is stored inside a closure, reflection can never reveal it.
+	type outerVal struct {
+		client Client
+	}
+	type outerPtr struct {
+		client *Client
+	}
+	ov := outerVal{client: val}
+	op := outerPtr{client: c}
+	for _, formatted := range []string{
+		fmt.Sprintf("%v", ov),
+		fmt.Sprintf("%+v", ov),
+		fmt.Sprintf("%#v", ov),
+		fmt.Sprintf("%v", op),
+		fmt.Sprintf("%+v", op),
+		fmt.Sprintf("%#v", op),
+	} {
+		if strings.Contains(formatted, secret) {
+			t.Fatalf("outer struct formatting leaked apiKey: %s", formatted)
+		}
 	}
 }

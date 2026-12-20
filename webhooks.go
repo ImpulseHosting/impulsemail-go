@@ -28,14 +28,15 @@ func SignWebhook(rawBody []byte, timestamp int64, secret string) string {
 }
 
 // VerifyWebhook verifies a webhook signature using constant-time comparison and
-// a replay window of toleranceSeconds (defaulting to 300 when toleranceSeconds is omitted via VerifyWebhookDefault).
+// a replay window of toleranceSeconds (pass DefaultWebhookToleranceSeconds for the 300-second default).
 func VerifyWebhook(rawBody []byte, timestamp, signature, secret string, toleranceSeconds int) bool {
 	return VerifyWebhookAt(rawBody, timestamp, signature, secret, toleranceSeconds, time.Now().Unix())
 }
 
 // VerifyWebhookAt verifies a webhook signature against an explicit current Unix timestamp (useful in tests).
 func VerifyWebhookAt(rawBody []byte, timestamp, signature, secret string, toleranceSeconds int, nowUnix int64) bool {
-	if secret == "" || !strings.HasPrefix(signature, webhookSignaturePrefix) {
+	trimmedSig := strings.TrimSpace(signature)
+	if secret == "" || !strings.HasPrefix(trimmedSig, webhookSignaturePrefix) {
 		return false
 	}
 	tsStr := strings.TrimSpace(timestamp)
@@ -51,21 +52,19 @@ func VerifyWebhookAt(rawBody []byte, timestamp, signature, secret string, tolera
 	if err != nil || ts <= 0 {
 		return false
 	}
-	if toleranceSeconds < 0 {
+	if toleranceSeconds <= 0 {
 		return false
 	}
-	if toleranceSeconds > 0 {
-		diff := nowUnix - ts
-		if diff < 0 {
-			diff = -diff
-		}
-		if diff > int64(toleranceSeconds) {
-			return false
-		}
+	diff := nowUnix - ts
+	if diff < 0 {
+		diff = -diff
+	}
+	if diff > int64(toleranceSeconds) {
+		return false
 	}
 
 	expected := SignWebhook(rawBody, ts, secret)
-	return hmac.Equal([]byte(expected), []byte(strings.TrimSpace(signature)))
+	return hmac.Equal([]byte(expected), []byte(trimmedSig))
 }
 
 // VerifyWebhookHeaders verifies X-Impulse-Timestamp and X-Impulse-Signature from an http.Header.
