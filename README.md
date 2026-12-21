@@ -1,10 +1,10 @@
 # `github.com/impulsehosting/impulsemail-go` (Go 1.21+)
 
-Official **zero-dependency** Go 1.21+ SDK for the [ImpulseMail](https://impulsemail.io) transactional email REST API (11 sending, scheduling, template, and domain endpoints) and HMAC-SHA256 signed webhooks — built strictly on Go's standard library (`net/http`, `crypto/hmac`, `context`) with closure-backed API key redaction.
+Official **zero-dependency** Go 1.21+ SDK (`v0.2.0`) for the full [ImpulseMail](https://impulsemail.io) v1.1 REST API (sending, scheduling, templates, domains & BIMI, webhooks & delivery replay, events, suppressions, DMARC, tracking settings, reports, deliverability testing, credentials, inbound routes, team RBAC, and health) plus constant-time HMAC-SHA256 webhook verification — built strictly on Go's standard library (`net/http`, `crypto/hmac`, `context`) with closure-backed API key redaction.
 
 - **Website & Pricing:** [impulsemail.io](https://impulsemail.io) · [Compare vs. Postmark / SendGrid / Mailgun](https://impulsemail.io/compare)
 - **Integration Guide:** [Go (Golang) Transactional Email Guide](https://impulsemail.io/integrations/go)
-- **IaC & AI Tooling:** [HashiCorp Terraform Provider](https://impulsemail.io/features/ai-agents-mcp) · [30-Tool MCP Server](https://www.npmjs.com/package/@impulsemail/mcp)
+- **IaC & AI Tooling:** [HashiCorp Terraform Provider](https://impulsemail.io/features/ai-agents-mcp) · [37-Tool MCP Server](https://www.npmjs.com/package/@impulsemail/mcp)
 - **Free Deliverability Tools:** [DNS Grader](https://impulsemail.io/tools/dns-check) · [BIMI SVG Converter](https://impulsemail.io/tools/bimi-converter) · [DMARC XML Viewer](https://impulsemail.io/tools/dmarc-viewer)
 - **Full Documentation:** [docs.impulsemail.io/developers/sdks](https://docs.impulsemail.io/developers/sdks)
 
@@ -55,21 +55,23 @@ func main() {
 
 ## API
 
-- `client.Emails.Send(ctx, req)` — `POST /v1/send`
-- `client.Emails.Batch(ctx, messages, idempotencyKey)` — `POST /v1/send/batch`
-- `client.Emails.Get(ctx, messageUID)` — `GET /v1/messages/{messageUid}`
-- `client.Emails.Cancel(ctx, messageUID)` — `DELETE /v1/messages/{messageUid}/schedule`
-- `client.Emails.Resend(ctx, messageUID)` — `POST /v1/messages/{messageUid}/resend`
-- `client.Emails.ListScheduled(ctx)` — `GET /v1/scheduled`
-- `client.Templates.List(ctx)` — `GET /v1/templates`
-- `client.Templates.Get(ctx, slug)` — `GET /v1/templates/{slug}`
-- `client.Templates.Save(ctx, slug, req)` — `POST /v1/templates`
-- `client.Templates.Delete(ctx, slug)` — `DELETE /v1/templates/{slug}`
-- `client.Domains.List(ctx)` — `GET /v1/domains`
-- `client.Webhooks.Verify(rawBody, timestamp, signature, secret, toleranceSeconds)`
+- **Emails:** `Emails.Send`, `Emails.Batch`, `Emails.Get`, `Emails.Cancel`, `Emails.Resend`, `Emails.ListScheduled`
+- **Templates:** `Templates.List`, `Templates.Get`, `Templates.Save`, `Templates.Delete`
+- **Domains & BIMI:** `Domains.List`, `Domains.Create`, `Domains.Get`, `Domains.Update`, `Domains.Delete`, `Domains.Verify`, `Domains.Audit`, `Domains.BimiGet`, `Domains.BimiDelete`
+- **Webhooks:** `Webhooks.List`, `Webhooks.Create`, `Webhooks.Get`, `Webhooks.Update`, `Webhooks.Delete`, `Webhooks.Test`, `Webhooks.ListDeliveries`, `Webhooks.ReplayDelivery`, `Webhooks.ReplayEvent`, `Webhooks.Verify`, `Webhooks.VerifyAt`, `Webhooks.VerifyHeaders`, `Webhooks.Sign`
+- **Events:** `Events.List(ctx, &EventsListParams{...})`
+- **Suppressions:** `Suppressions.List`, `Suppressions.Add`, `Suppressions.Remove`
+- **DMARC:** `DMARC.Reports(ctx, &DMARCReportsParams{...})`
+- **Settings:** `Settings.GetTracking`, `Settings.UpdateTracking`
+- **Reports:** `Reports.Summary`, `Reports.Charts`
+- **Testing:** `Testing.Audit`
+- **Credentials:** `Credentials.List`, `Credentials.Create`, `Credentials.Revoke`
+- **Inbound:** `Inbound.List`, `Inbound.Set`, `Inbound.Delete`
+- **Team:** `Team.List`, `Team.Invite`, `Team.UpdateRole`, `Team.Remove`
+- **Health:** `client.Health(ctx)` (`GET /healthz`)
 
 ## Tests
 
 ```bash
-go test -v ./...
+go test -count=1 -v ./... && go vet ./...
 ```

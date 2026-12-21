@@ -3,7 +3,6 @@ package impulsemail
 import (
 	"context"
 	"net/http"
-	"net/url"
 )
 
 // TemplateSummary describes a stored template returned by GET /v1/templates.
@@ -60,9 +59,12 @@ func (s *TemplatesService) List(ctx context.Context) (*TemplateListResponse, err
 
 // Get fetches a single template via GET /v1/templates/{slug}.
 func (s *TemplatesService) Get(ctx context.Context, slug string) (*Template, error) {
+	seg, err := safePathSegment(slug, "slug")
+	if err != nil {
+		return nil, err
+	}
 	var out Template
-	path := "/v1/templates/" + url.PathEscape(slug)
-	if err := s.client.doRequest(ctx, http.MethodGet, path, nil, nil, &out); err != nil {
+	if err := s.client.doRequest(ctx, http.MethodGet, "/v1/templates/"+seg, nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -92,9 +94,12 @@ func (s *TemplatesService) Save(ctx context.Context, slug string, req TemplateSa
 
 // Delete removes a template via DELETE /v1/templates/{slug}.
 func (s *TemplatesService) Delete(ctx context.Context, slug string) (*TemplateDeleteResponse, error) {
+	seg, err := safePathSegment(slug, "slug")
+	if err != nil {
+		return nil, err
+	}
 	var out TemplateDeleteResponse
-	path := "/v1/templates/" + url.PathEscape(slug)
-	if err := s.client.doRequest(ctx, http.MethodDelete, path, nil, nil, &out); err != nil {
+	if err := s.client.doRequest(ctx, http.MethodDelete, "/v1/templates/"+seg, nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

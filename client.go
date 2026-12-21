@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -17,8 +18,45 @@ import (
 
 const (
 	defaultTimeout = 30 * time.Second
-	sdkUserAgent   = "impulsemail-go/0.1.1"
+	sdkUserAgent   = "impulsemail-go/0.2.0"
 )
+
+var domainRE = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$`)
+
+func safePathSegment(val, label string) (string, error) {
+	clean := strings.TrimSpace(val)
+	if clean == "" || len(clean) > 254 || strings.Contains(clean, "..") || strings.ContainsAny(clean, "/\\") {
+		return "", fmt.Errorf("invalid %s", label)
+	}
+	for i := 0; i < len(clean); i++ {
+		if clean[i] < 0x20 || clean[i] == 0x7f {
+			return "", fmt.Errorf("invalid %s", label)
+		}
+	}
+	return url.PathEscape(clean), nil
+}
+
+func safeDomain(domain string) (string, error) {
+	clean := strings.ToLower(strings.TrimRight(strings.TrimSpace(domain), "."))
+	if clean == "" || len(clean) > 253 || strings.Contains(clean, "..") || strings.ContainsAny(clean, "/\\") || !domainRE.MatchString(clean) {
+		return "", errors.New("invalid domain name")
+	}
+	return url.PathEscape(clean), nil
+}
+
+func safeIntID(id int64, label string) (string, error) {
+	if id <= 0 {
+		return "", fmt.Errorf("invalid %s", label)
+	}
+	return strconv.FormatInt(id, 10), nil
+}
+
+// HealthResponse is returned by GET /healthz.
+type HealthResponse struct {
+	OK      bool   `json:"ok,omitempty"`
+	Status  string `json:"status,omitempty"`
+	Version string `json:"version,omitempty"`
+}
 
 // APIError represents a non-2xx response returned by the mail API.
 type APIError struct {
@@ -85,10 +123,19 @@ type Client struct {
 	httpClient        *http.Client
 	defaultHeaders    map[string]string
 
-	Emails    *EmailsService
-	Templates *TemplatesService
-	Domains   *DomainsService
-	Webhooks  *WebhooksService
+	Emails       *EmailsService
+	Templates    *TemplatesService
+	Domains      *DomainsService
+	Webhooks     *WebhooksService
+	Events       *EventsService
+	Suppressions *SuppressionsService
+	DMARC        *DMARCService
+	Settings     *SettingsService
+	Reports      *ReportsService
+	Testing      *TestingService
+	Credentials  *CredentialsService
+	Inbound      *InboundService
+	Team         *TeamService
 }
 
 // String redacts apiKey when formatted with %s or %v (for both Client values and *Client pointers).
@@ -143,13 +190,31 @@ func NewClient(apiKey, baseURL string, opts ...Option) (*Client, error) {
 	c.Emails = &EmailsService{client: c}
 	c.Templates = &TemplatesService{client: c}
 	c.Domains = &DomainsService{client: c}
-	c.Webhooks = &WebhooksService{}
+	c.Webhooks = &WebhooksService{client: c}
+	c.Events = &EventsService{client: c}
+	c.Suppressions = &SuppressionsService{client: c}
+	c.DMARC = &DMARCService{client: c}
+	c.Settings = &SettingsService{client: c}
+	c.Reports = &ReportsService{client: c}
+	c.Testing = &TestingService{client: c}
+	c.Credentials = &CredentialsService{client: c}
+	c.Inbound = &InboundService{client: c}
+	c.Team = &TeamService{client: c}
 	return c, nil
 }
 
 // NewClientFromEnv constructs a Client using IMPULSEMAIL_API_KEY and IMPULSEMAIL_BASE_URL.
 func NewClientFromEnv(opts ...Option) (*Client, error) {
 	return NewClient("", "", opts...)
+}
+
+// Health checks gateway health via GET /healthz.
+func (c *Client) Health(ctx context.Context) (*HealthResponse, error) {
+	var out HealthResponse
+	if err := c.doRequest(ctx, http.MethodGet, "/healthz", nil, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 func normalizeBaseURL(raw string) string {

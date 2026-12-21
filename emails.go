@@ -3,7 +3,6 @@ package impulsemail
 import (
 	"context"
 	"net/http"
-	"net/url"
 	"sort"
 	"strings"
 )
@@ -255,9 +254,12 @@ func (s *EmailsService) Batch(ctx context.Context, messages []SendEmailRequest, 
 
 // Get fetches a message's delivery timeline via GET /v1/messages/{messageUid}.
 func (s *EmailsService) Get(ctx context.Context, messageUID string) (*MessageResponse, error) {
+	seg, err := safePathSegment(messageUID, "message_uid")
+	if err != nil {
+		return nil, err
+	}
 	var out MessageResponse
-	path := "/v1/messages/" + url.PathEscape(messageUID)
-	if err := s.client.doRequest(ctx, http.MethodGet, path, nil, nil, &out); err != nil {
+	if err := s.client.doRequest(ctx, http.MethodGet, "/v1/messages/"+seg, nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -265,9 +267,12 @@ func (s *EmailsService) Get(ctx context.Context, messageUID string) (*MessageRes
 
 // Cancel cancels a pending scheduled message via DELETE /v1/messages/{messageUid}/schedule.
 func (s *EmailsService) Cancel(ctx context.Context, messageUID string) (*CancelMessageResponse, error) {
+	seg, err := safePathSegment(messageUID, "message_uid")
+	if err != nil {
+		return nil, err
+	}
 	var out CancelMessageResponse
-	path := "/v1/messages/" + url.PathEscape(messageUID) + "/schedule"
-	if err := s.client.doRequest(ctx, http.MethodDelete, path, nil, nil, &out); err != nil {
+	if err := s.client.doRequest(ctx, http.MethodDelete, "/v1/messages/"+seg+"/schedule", nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -275,9 +280,12 @@ func (s *EmailsService) Cancel(ctx context.Context, messageUID string) (*CancelM
 
 // Resend re-dispatches a retained message via POST /v1/messages/{messageUid}/resend.
 func (s *EmailsService) Resend(ctx context.Context, messageUID string) (*ResendMessageResponse, error) {
+	seg, err := safePathSegment(messageUID, "message_uid")
+	if err != nil {
+		return nil, err
+	}
 	var out ResendMessageResponse
-	path := "/v1/messages/" + url.PathEscape(messageUID) + "/resend"
-	if err := s.client.doRequest(ctx, http.MethodPost, path, nil, nil, &out); err != nil {
+	if err := s.client.doRequest(ctx, http.MethodPost, "/v1/messages/"+seg+"/resend", nil, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
