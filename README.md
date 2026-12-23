@@ -1,6 +1,6 @@
-# `github.com/impulsehosting/impulsemail-go` (Go 1.21+)
+# `github.com/impulsehosting/impulsemail-go` (Go 1.26+)
 
-Official **zero-dependency** Go 1.21+ SDK (`v0.2.0`) for the full [ImpulseMail](https://impulsemail.io) v1.1 REST API (sending, scheduling, templates, domains & BIMI, webhooks & delivery replay, events, suppressions, DMARC, tracking settings, reports, deliverability testing, credentials, inbound routes, team RBAC, and health) plus constant-time HMAC-SHA256 webhook verification — built strictly on Go's standard library (`net/http`, `crypto/hmac`, `context`) with closure-backed API key redaction.
+Official **zero-dependency** Go 1.21+ SDK (`v0.3.0`) for the full [ImpulseMail](https://impulsemail.io) 73-endpoint REST API (sending, scheduling, Domain Shield / Hosted MTA-STS / TLS-RPT, AI Deliverability Advisor & Google Postmaster / Microsoft SNDS, Pre-Send Validation & Placement Testing, Master Layouts / MJML Compiler / Preference Center, domains & BIMI, webhooks & delivery replay, events, suppressions, DMARC, tracking settings, reports, credentials, inbound routes, team RBAC, and health) plus constant-time HMAC-SHA256 webhook verification — built strictly on Go's standard library (`net/http`, `crypto/hmac`, `context`) with closure-backed API key redaction.
 
 - **Website & Pricing:** [impulsemail.io](https://impulsemail.io) · [Compare vs. Postmark / SendGrid / Mailgun](https://impulsemail.io/compare)
 - **Integration Guide:** [Go (Golang) Transactional Email Guide](https://impulsemail.io/integrations/go)

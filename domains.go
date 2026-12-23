@@ -200,3 +200,42 @@ func (s *DomainsService) BimiDelete(ctx context.Context, domain string) (*BimiDe
 	}
 	return &out, nil
 }
+
+// MtaStsGet fetches Hosted MTA-STS configuration via GET /v1/domains/{domain}/mtasts.
+func (s *DomainsService) MtaStsGet(ctx context.Context, domain string) (map[string]any, error) {
+	seg, err := safeDomain(domain)
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]any
+	if err := s.client.doRequest(ctx, http.MethodGet, "/v1/domains/"+seg+"/mtasts", nil, nil, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// MtaStsSet updates Hosted MTA-STS configuration via PUT /v1/domains/{domain}/mtasts.
+func (s *DomainsService) MtaStsSet(ctx context.Context, domain string, body map[string]any) (map[string]any, error) {
+	seg, err := safeDomain(domain)
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]any
+	if err := s.client.doRequest(ctx, http.MethodPut, "/v1/domains/"+seg+"/mtasts", body, nil, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// MtaStsDelete removes Hosted MTA-STS configuration via DELETE /v1/domains/{domain}/mtasts.
+func (s *DomainsService) MtaStsDelete(ctx context.Context, domain string) (map[string]any, error) {
+	seg, err := safeDomain(domain)
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]any
+	if err := s.client.doRequest(ctx, http.MethodDelete, "/v1/domains/"+seg+"/mtasts", nil, nil, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}

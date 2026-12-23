@@ -580,8 +580,8 @@ func TestFullV11ApiParityAndPathValidation(t *testing.T) {
 		t.Fatalf("Domains.Create failed: %+v, err=%v", dom, err)
 	}
 	mu.Lock()
-	if gotUA := last.Headers.Get("User-Agent"); gotUA != "impulsemail-go/0.2.0" {
-		t.Fatalf("expected impulsemail-go/0.2.0 User-Agent, got %q", gotUA)
+	if gotUA := last.Headers.Get("User-Agent"); gotUA != "impulsemail-go/0.3.0" {
+		t.Fatalf("expected impulsemail-go/0.3.0 User-Agent, got %q", gotUA)
 	}
 	mu.Unlock()
 

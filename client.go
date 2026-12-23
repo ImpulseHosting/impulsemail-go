@@ -18,7 +18,7 @@ import (
 
 const (
 	defaultTimeout = 30 * time.Second
-	sdkUserAgent   = "impulsemail-go/0.2.0"
+	sdkUserAgent   = "impulsemail-go/0.3.0"
 )
 
 var domainRE = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$`)
